@@ -18,4 +18,4 @@ fi
 trap 'mv "$backup" "$dict"' EXIT
 foamDictionary "$dict" -entry startFrom -set latestTime
 foamDictionary "$dict" -entry endTime -set "$target"
-foamRun | tee "log.foamRun.$latest-$target"
+foamRun | tee "log.foamRun.$latest-$target" | awk -f progress.awk

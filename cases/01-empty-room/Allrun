@@ -3,4 +3,4 @@ blockMesh | tee log.blockMesh
 checkMesh | tee log.checkMesh
 grep -q 'Mesh OK' log.checkMesh
 touch room.foam
-foamRun | tee log.foamRun
+foamRun | tee log.foamRun | awk -f progress.awk

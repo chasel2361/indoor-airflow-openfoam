@@ -6,6 +6,7 @@
 
 [01 空房間｜從第一次求解到讀懂風向](docs/01-empty-room.md) · [OpenFOAM 動手練習](docs/01-empty-room.md#openfoam-動手練習) · [圖解一階迎風格式](docs/01-empty-room.md#一階迎風格式)
 [續算與收斂分析](docs/01-empty-room.md#續算前的基準)
+[02 二階迎風｜射流強度與偏移](docs/02-linear-upwind.md)
 
 每個案例一篇筆記，依序記錄問題、設定、重現步驟、觀察、限制與下一個實驗。截圖檔名包含課次、視圖和迭代數。
 

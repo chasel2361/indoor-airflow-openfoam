@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Run from the room container's /case. Publish only reconstructed time folders.
+source /opt/openfoam13/etc/bashrc || exit 1
+set -eo pipefail
+mode=${2:-warm}
+case "$mode" in
+    warm) initial=5000; output=$PWD/linearUpwind ;;
+    cold) initial=0; output=$PWD/linearUpwindCold ;;
+    *) echo 'Usage: bash SecondOrder END [warm|cold]' >&2; exit 2 ;;
+esac
+target=${1:-6000}
+[[ $target =~ ^[1-9][0-9]*00$ ]] || { echo 'Expected a multiple of 100'; exit 2; }
+mkdir -p "$output"
+exec 9>"$output/.lock"
+flock -n 9 || { echo 'Cannot lock linearUpwind case'; exit 1; }
+work=$(mktemp -d "$PWD/.order-XXXXXXXX")
+trap 'rm -rf "$work"' EXIT
+if [[ ! -d "$output/$initial" ]]; then
+    start=$initial
+    test -s "$start/U"
+    if (( start > 0 )); then test -s "$start/phi"; fi
+    cp -r constant system "$start" "$work/"
+    sed -i 's/div(phi,U) Gauss upwind;/div(phi,U) Gauss linearUpwind grad(U);/' "$work/system/fvSchemes"
+    grep -Fq 'div(phi,U) Gauss linearUpwind grad(U);' "$work/system/fvSchemes"
+else
+    start=$(cd "$output" && foamListTimes -latestTime)
+    start=${start:-$initial}
+    cp -r "$output"/{constant,system} "$output/$start" "$work/"
+fi
+cd "$work"
+(( target > start )) || { echo "Choose an end time above $start"; exit 2; }
+foamDictionary system/controlDict -entry startFrom -set latestTime
+foamDictionary system/controlDict -entry endTime -set "$target"
+log="$output/log.foamRun.$start-$target"
+{
+    if (( start == 0 )); then
+        decomposePar
+    else
+        decomposePar -time "$start"
+    fi
+    mpirun -np 4 foamRun -parallel
+    reconstructPar -newTimes
+} 2>&1 | tee "$log" | awk -f ../progress.awk
+for ((t=start+100; t<=target; t+=100)); do
+    test -s "$t/U" && test -s "$t/phi" || { echo "Incomplete output at $t"; exit 1; }
+done
+if [[ ! -d "$output/$initial" ]]; then
+    mv constant system "$initial" "$output/"
+    touch "$output/room.foam"
+else
+    cp system/controlDict "$output/system/"
+fi
+for ((t=start+100; t<=target; t+=100)); do
+    mv "$t" "$output/"
+done
+echo "Saved $mode start through $target"

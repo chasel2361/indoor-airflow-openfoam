@@ -11,3 +11,6 @@ cases/*/*.foam
 cases/*/postProcessing/
 cases/*/processor*/
 cases/*/system/controlDict.bak
+cases/01-empty-room/linearUpwind/
+cases/01-empty-room/.order-*/
+cases/01-empty-room/linearUpwindCold/

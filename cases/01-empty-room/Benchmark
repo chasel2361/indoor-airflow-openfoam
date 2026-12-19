@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Run inside the room container. Compare identical 200-iteration restarts.
+source /opt/openfoam13/etc/bashrc || exit 1
+set -eo pipefail
+work=$(mktemp -d /tmp/room-benchmark.XXXXXXXX)
+trap 'rm -rf "$work"' EXIT
+if (( $# == 0 )); then
+    set -- 1 4
+fi
+for ranks in "$@"; do
+    case "$ranks" in
+        1) ;;
+        2) split="2 1 1" ;;
+        4) split="2 2 1" ;;
+        6) split="3 2 1" ;;
+        12) split="3 2 2" ;;
+        *) echo "Supported MPI counts: 1 2 4 6 12" >&2; exit 2 ;;
+    esac
+    run=$(mktemp -d "$work/run$ranks.XXXXXXXX")
+    cp -r constant system 2500 "$run/"
+    (
+        cd "$run"
+        foamDictionary system/controlDict -entry startFrom -set latestTime
+        foamDictionary system/controlDict -entry endTime -set 2700
+        if (( ranks > 1 )); then
+            foamDictionary system/decomposeParDict -entry numberOfSubdomains -set "$ranks"
+            foamDictionary system/decomposeParDict -entry simpleCoeffs -set "{ n ($split); delta 0.001; }"
+        fi
+        echo "Running $ranks process(es)" >&2
+        SECONDS=0
+        if (( ranks == 1 )); then
+            foamRun
+        else
+            decomposePar -time 2500
+            mpirun -np "$ranks" foamRun -parallel
+            reconstructPar -latestTime
+        fi
+        test -s 2700/U
+        echo "Total ($ranks): $SECONDS s"
+    ) 2>&1 | tee "log.benchmark.$ranks" | awk -f progress.awk
+done
+for ranks in "$@"; do
+    echo "Processes: $ranks"
+    grep -E 'ClockTime =|^Total ' "log.benchmark.$ranks" | tail -2
+done
