@@ -1,0 +1,10 @@
+services:
+  room:
+    build: .
+    user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
+    environment:
+      HOME: /tmp
+    network_mode: none
+    volumes:
+      - ../cases/01-empty-room:/case
+    command: ["bash", "-c", "source /opt/openfoam13/etc/bashrc && exec bash Allrun"]

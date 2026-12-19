@@ -1,0 +1,13 @@
+/.local-git/
+/.git/
+/.agents/
+/.aws/
+/.codex/
+*.bundle
+cases/*/constant/polyMesh/
+cases/*/[1-9]*/
+cases/*/log.*
+cases/*/*.foam
+cases/*/postProcessing/
+cases/*/processor*/
+cases/*/system/controlDict.bak

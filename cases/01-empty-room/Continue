@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Run inside the OpenFOAM container. Keep the original case settings.
+source /opt/openfoam13/etc/bashrc
+set -eo pipefail
+target=${1:-1500}
+[[ $target =~ ^[1-9][0-9]*00$ ]] || { echo "Choose a multiple of 100"; exit 1; }
+latest=$(foamListTimes -latestTime)
+[[ -f "$latest/U" && -f "$latest/phi" && $target -gt $latest ]] || {
+    echo "Check the latest saved time ($latest) and target ($target)"
+    exit 1
+}
+dict=system/controlDict
+backup=$dict.bak
+if ! (set -C; cat "$dict" > "$backup"); then
+    echo "Check $backup before continuing"
+    exit 1
+fi
+trap 'mv "$backup" "$dict"' EXIT
+foamDictionary "$dict" -entry startFrom -set latestTime
+foamDictionary "$dict" -entry endTime -set "$target"
+foamRun | tee "log.foamRun.$latest-$target"

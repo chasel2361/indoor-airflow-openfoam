@@ -1,0 +1,6 @@
+set -eo pipefail
+blockMesh | tee log.blockMesh
+checkMesh | tee log.checkMesh
+grep -q 'Mesh OK' log.checkMesh
+touch room.foam
+foamRun | tee log.foamRun
