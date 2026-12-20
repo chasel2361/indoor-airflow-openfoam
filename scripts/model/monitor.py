@@ -1,10 +1,10 @@
-"""Audit serial, ASCII OpenFOAM results and optionally drive steady solver chunks."""
+"""Audit serial or reconstructed ASCII OpenFOAM results and optionally drive steady solver chunks."""
 import argparse
 import csv
 import json
-import os
+import fcntl
 import re
-import subprocess
+from parallel import solve
 from pathlib import Path
 
 import numpy as np
@@ -178,7 +178,7 @@ def report(case,rows):
     (folder/'index.html').write_text('\n'.join(charts))
 
 
-def run(case,execute):
+def run(case,execute,ranks=1,chunks=None):
     c = json.loads((case/'criteria.json').read_text())
     if c['minimum'] < 2*c['window'] or c['window']%c['sample'] or c['interval']%c['sample'] or c['maximum']%c['interval']:
         raise ValueError('Incompatible window, interval or sampling settings')
@@ -197,24 +197,19 @@ def run(case,execute):
         if not log.exists():
             if not execute:
                 break
-            if max(int(p.name) for p in case.iterdir() if p.name.isdigit())!=start:
-                raise ValueError('Unexpected restart time')
-            control = case/'system/controlDict'
-            control.write_text(re.sub(r'endTime \d+;',f'endTime {t};',control.read_text()))
-            with log.open('x') as f:
-                subprocess.run(['docker','run','--rm','--network','none','--user',f'{os.getuid()}:{os.getgid()}',
-                                '-e','HOME=/tmp','-v',f'{case}:/case','docker-room','bash','-c',
-                                'source /opt/openfoam13/etc/bashrc && exec foamRun'],
-                               stdout=f,stderr=subprocess.STDOUT,check=True)
-            produced.append(case/str(t))
+            produced.append(solve(case,start,t,ranks))
         rows.append(evaluate(case,t,c,rows))
         report(case,rows)
         print(rows[-1],flush=True)
         # Only rotate solver outputs created by this invocation.
         if len(produced)>3 and c.get('rotate_fields',False):
-            expired = produced.pop(0)
-            for name in ('U','p','phi','k','epsilon','nut'):
-                (expired/name).unlink(missing_ok=True)
+            for expired in produced.pop(0):
+                for name in ('U','p','phi','k','epsilon','nut'):
+                    (expired/name).unlink(missing_ok=True)
+        if chunks is not None:
+            chunks -= 1
+            if chunks<=0:
+                break
 
     if not rows:
         raise ValueError('No completed solver chunk found')
@@ -228,10 +223,14 @@ if __name__=='__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('case',type=Path)
     parser.add_argument('--run',action='store_true')
+    parser.add_argument('--ranks',type=int,default=1,choices=[1,2,4,6,8])
+    parser.add_argument('--chunks',type=int,help='Stop after this many new checks')
     args = parser.parse_args()
     case = args.case.resolve()
+    lock = (case/'.monitor.lock').open('a')
+    fcntl.flock(lock,fcntl.LOCK_EX | fcntl.LOCK_NB)
     try:
-        run(case,args.run)
+        run(case,args.run,args.ranks,args.chunks)
     except Exception as exc:
         status = 'DIVERGED' if isinstance(exc,FloatingPointError) else 'ERROR'
         (case/'failure.json').write_text(json.dumps(dict(status=status,message=str(exc))))

@@ -1,6 +1,7 @@
 import json
 import tempfile
 import unittest
+from parallel import solve
 from pathlib import Path
 
 import numpy as np
@@ -11,6 +12,21 @@ from monitor import decision, finite, run, stability, velocity_change
 class TestMonitor(unittest.TestCase):
     def setUp(self):
         self.c = json.loads(Path(__file__).with_name('criteria.json').read_text())
+
+    def test_parallel_restart_guards(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            case = Path(tmp)
+            (case/'100').mkdir()
+            (case/'system').mkdir()
+            (case/'system/controlDict').write_text('endTime 100;')
+            for i in range(4):
+                (case/f'processor{i}'/('0' if i==3 else '100')).mkdir(parents=True)
+            with self.assertRaisesRegex(ValueError,'restart times disagree'):
+                solve(case,100,200,4)
+            with self.assertRaisesRegex(ValueError,'partition count'):
+                solve(case,100,200,2)
+            with self.assertRaisesRegex(ValueError,'matching --ranks'):
+                solve(case,100,200,1)
 
     def test_volume_weight(self):
         old = np.array([[0,0,0],[1,0,0]])

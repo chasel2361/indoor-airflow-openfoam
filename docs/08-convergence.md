@@ -1,6 +1,6 @@
 # 08 住宅穩態求解與自動收斂檢查
 
-使用 OpenFOAM Foundation 13 的單行程 ASCII 案例。先讀 [07 網格](07-mesh.md)。判斷依據是跨 SIMPLE 外迭代的變化，線性求解器的 tolerance 和 relTol 控制每一次方程求解。
+使用 OpenFOAM Foundation 13 的單行程或[並行重建](10-mpi-monitor.md) ASCII 案例。先讀 [07 網格](07-mesh.md)。判斷依據是跨 SIMPLE 外迭代的變化，線性求解器的 tolerance 和 relTol 控制每一次方程求解。
 
 ## 建立及執行
 
