@@ -9,6 +9,7 @@
 [02 二階迎風｜射流強度與偏移](docs/02-linear-upwind.md)
 
 [03 住宅建模｜從交屋圖到封閉空氣表面](docs/03-residential-model.md) · [04 裝潢模型｜用設計簡報更新流體域](docs/04-interior.md) · [05 客餐廚吊隱機配置草案](docs/05-placement.md)
+[06 客餐廚風口初篩](docs/06-diffusers.md)
 
 每個案例一篇筆記，依序記錄問題、設定、重現步驟、觀察、限制與下一個實驗。截圖檔名包含課次、視圖和迭代數。
 

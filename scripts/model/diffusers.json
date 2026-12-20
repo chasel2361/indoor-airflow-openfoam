@@ -1,0 +1,11 @@
+{
+  "total_m3h": 900,
+  "living_fraction": 0.75,
+  "degrees_from_vertical": 45,
+  "neck_depth_mm": 10,
+  "profiles": {
+    "linear": [3, 30, 1150, 20],
+    "grille": [1, 145, 700, 0],
+    "slot": [2, 25, 1200, 40]
+  }
+}
