@@ -10,13 +10,13 @@ from PIL import Image, ImageDraw
 from domain import block, mesh, write_domain
 
 base = Path(__file__).resolve().parents[2] / 'private/home/model'
-sys.path.insert(0, str(base))
+sys.path[:0] = [str(base / 'shared'), str(base / 'v2')]
 from layout import H, parts, config, active_domain, faces, vertices
 from interior import furnish
 
 root = base / 'v2'
 root.mkdir(exist_ok=True)
-hvac = json.loads((base/'hvac.json').read_text())
+hvac = json.loads((base/'shared'/'hvac.json').read_text())
 reservation = dict(zone_mm=hvac['zone_mm'], zone_label=hvac['zone_label'], plane=H)
 parts, config = deepcopy(parts), deepcopy(config)
 furnish(parts, config, H)

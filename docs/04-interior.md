@@ -4,7 +4,7 @@
 
 ## 重建
 
-先依 [03 住宅建模](03-residential-model.md) 準備環境。建模程式會讀取本機的 layout.py、interior.py、doors.json 和 hvac.json。這四份私人資料應獨立備份，僅從 Git 下載的程式缺少實際格局。
+先依 [03 住宅建模](03-residential-model.md) 準備環境。建模程式會讀取本機的 `shared/layout.py`、`v2/interior.py`、`shared/doors.json` 和 `shared/hvac.json`（相對於 `private/home/model/`）。這四份私人資料應獨立備份，僅從 Git 下載的程式缺少實際格局。
 
 ```bash
 uv sync --locked

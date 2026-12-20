@@ -10,23 +10,28 @@
 4. V1.2 由門洞生成門片，依鉸鏈位置、開角及門底間隙定位。頂板從淨高向上延伸。
 5. V1.3 將室內地板輪廓向上延伸到頂板下緣並聯集，以 manifold3d 扣除牆、梁、柱、玻璃、廚具及門。重疊實體只扣一次。以各室內部取樣點辨識連通區，排除指定房間，再按體積由大到小分檔。
 
+## 本機目錄
+
+在 `private/home/model/` 下，`v0/` 保存向量底圖，`v1/` 保存交屋版，`v2/` 保存[裝潢版](04-interior.md)。兩版共用的住宅尺寸與門況、設備設定位於 `shared/`，驗屋截圖位於 `references/`。各版的日間與夜間 STL 分別存放在該版的 `surface/` 和 `night/surface/`。
+
 ## 重建與檢查
 
 通用幾何運算與檢視器位於 `scripts/model/`。原圖、住宅參數、重建入口及輸出在 Git 忽略的 `private/home/`，請另外備份。單獨複製 Git 倉庫無法還原私人住宅。備妥本機資料後，在專案根目錄執行
 
 ```bash
 uv sync --locked
-uv run python private/home/model/build.py
-uv run python private/home/model/test_cases.py
+uv run python private/home/model/v0/plan_underlay.py
+uv run python private/home/model/v1/build.py
+uv run python private/home/model/v1/test_cases.py
 ```
 
-開啟 `private/home/model/shell-v1.html`。切換「流體域」檢查連通範圍，取消「低牆」檢視完整高度。顯示選項不會改變輸出。DXF 是毫米建築面片，供核對格局。供 OpenFOAM 使用的是 `surface/air-*.stl`，輸出時已轉成公尺。每次重建會更新這組檔案，區號會隨門況改變。區域體積與三角形數記在 `surface/zones.json`。
+開啟 `private/home/model/v1/shell-v1.html`。切換「流體域」檢查連通範圍，取消「低牆」檢視完整高度。顯示選項不會改變輸出。DXF 是毫米建築面片，供核對格局。供 OpenFOAM 使用的是 `surface/air-*.stl`，輸出時已轉成公尺。每次重建會更新這組檔案，區號會隨門況改變。區域體積與三角形數記在 `surface/zones.json`。
 
 沿用前兩課的 Docker 映像，從根目錄檢查每個表面
 
 ```bash
 docker run --rm --network none --user "$(id -u):$(id -g)" -e HOME=/tmp \
-  -v "$PWD/private/home/model/surface:/surfaces:ro" -w /tmp docker-room \
+  -v "$PWD/private/home/model/v1/surface:/surfaces:ro" -w /tmp docker-room \
   bash -c 'source /opt/openfoam13/etc/bashrc; for f in /surfaces/*.stl; do surfaceCheck "$f" || exit 1; done'
 ```
 
