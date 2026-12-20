@@ -1,0 +1,9 @@
+{
+  "rotate_fields": true,
+  "interval": 100, "sample": 10, "window": 200,
+  "minimum": 500, "maximum": 10000, "consecutive": 3,
+  "residual": {"p": 0.0001, "Ux": 0.00001, "Uy": 0.00001, "Uz": 0.00001, "k": 0.00001, "epsilon": 0.00001},
+  "flow": 0.001, "kitchen": 0.005, "field": 0.005,
+  "speed_abs": 0.005, "speed_rel": 0.02, "speed_range": 0.02,
+  "pressure_abs": 0.1, "pressure_rel": 0.02, "density": 1.2
+}

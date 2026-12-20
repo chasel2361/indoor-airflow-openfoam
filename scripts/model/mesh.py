@@ -1,6 +1,7 @@
 """Fit an orthogonal finite-volume mesh to the axis-aligned screening STL."""
 import json
 import shutil
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -12,7 +13,8 @@ source = model/'screening'/cfg['case']
 case = model/'mesh'/cfg['case']
 out = case/'constant/polyMesh'
 out.mkdir(parents=True, exist_ok=True)
-shutil.copytree(repo/'cases/01-empty-room/system', case/'system',
+if '--metadata-only' not in sys.argv:
+    shutil.copytree(repo/'cases/01-empty-room/system', case/'system',
                 ignore=shutil.ignore_patterns('blockMeshDict','*.bak'), dirs_exist_ok=True)
 
 # Split only at face planes, ignoring redundant triangulation vertices.
@@ -134,6 +136,26 @@ cut = (np.abs(x-(gap[2]+gap[5])/2)).argmin()
 opening = fluid[cut] & ((y>=gap[3]) & (y<=gap[6]))[:,None]
 assert np.array_equal(opening,((y>=gap[3]) & (y<=gap[6]))[:,None] & (z<gap[4]))
 print(n,'cells',areas,'gap layers',sum(z<gap[4]),flush=True)
+
+
+# Owner ordering increases in +X. Integrate phi on one plane inside the gap.
+left = ids[cut][opening]
+right = ids[cut+1][opening]
+internal = faces[:sizes[0]]
+indices = np.searchsorted(internal[:,1],left)
+gap_faces = []
+for owner,neighbour,start in zip(left,right,indices):
+    assert neighbour > owner
+    while internal[start,1] == owner and internal[start,2] != neighbour:
+        start += 1
+    assert internal[start,1] == owner
+    gap_faces.append(start)
+dx,dy,dz = [np.diff(p)/1000 for p in planes]
+volumes = (dx[:,None,None]*dy[None,:,None]*dz[None,None,:])[fluid]
+np.savez_compressed(case/'monitor.npz',volumes=volumes,gap_faces=gap_faces,
+                    internal=sizes[0],**dict(zip(groups,sizes[1:])))
+if '--metadata-only' in sys.argv:
+    sys.exit(0)
 
 
 def write(name,cls,values,fmt):
