@@ -14,13 +14,25 @@ template = root/'cases/01-empty-room'
 limits = json.loads((here/'criteria.json').read_text())
 
 
-def prepare(name, angle, smoke):
-    case = v3/'runs'/f'{name}-{angle}{"-smoke" if smoke else ""}'
+def prepare(name, angle, smoke, share=None):
+    side = name == 'A-side-slot'
+    if angle not in ((0,15) if side else (30,45)):
+        raise ValueError('Use 0/15 for the side face or 30/45 for the ceiling')
+    suffix = f'-{share}-{100-share}' if share else ''
+    case = v3/'runs'/f'{name}-{angle}{suffix}{"-smoke" if smoke else ""}'
     mesh = v3/'mesh'/name
-    target = 'targets.json' if angle == 45 else 'targets-30deg.json'
+    target = 'targets.json' if angle == (0 if side else 45) else f'targets-{angle}deg.json'
     data = json.loads((v3/'screening'/name/target).read_text())
+    if share:
+        total = -data['returnAir']['inward_m3h']
+        for key,pct in [('livingSupply',share),('kitchenSupply',100-share)]:
+            patch = data[key]
+            q = total*pct/100
+            patch['target_U_ms'] = [v*q/patch['inward_m3h'] for v in patch['target_U_ms']]
+            patch['inward_m3h'] = q
     local = json.loads((v3/'screening.json').read_text())
     case.mkdir(parents=True,exist_ok=False)
+    (case/'targets.json').write_text(json.dumps(data,indent=2))
     shutil.copytree(mesh/'constant',case/'constant')
     shutil.copytree(mesh/'system',case/'system')
     for file in ['physicalProperties','momentumTransport']:
@@ -81,7 +93,8 @@ functions
 if __name__=='__main__':
     p = argparse.ArgumentParser()
     p.add_argument('name')
-    p.add_argument('--angle',type=int,choices=[30,45],default=45)
+    p.add_argument('--angle',type=int,choices=[0,15,30,45],default=45)
+    p.add_argument('--share',type=int,choices=[70,85,90],help='Living supply percent')
     p.add_argument('--smoke',action='store_true')
     a = p.parse_args()
-    prepare(a.name,a.angle,a.smoke)
+    prepare(a.name,a.angle,a.smoke,a.share)

@@ -9,6 +9,13 @@ import numpy as np
 repo = Path(__file__).resolve().parents[2]
 model = repo/'private/home/model/v3'
 cfg = json.loads(Path(__file__).with_suffix('.json').read_text())
+if '--side' in sys.argv:
+    cfg['case']='A-side-slot'
+opened = '--open' in sys.argv
+if opened:
+    if '--side' in sys.argv:
+        raise ValueError('Open door comparison uses ceiling slots')
+    cfg['case']='A-open-slot'
 source = model/'screening'/cfg['case']
 case = model/'mesh'/cfg['case']
 out = case/'constant/polyMesh'
@@ -37,10 +44,13 @@ for axis in range(3):
     steps = []
     for a,b in zip(bounds,bounds[1:]):
         size = cfg['bulk_mm']
-        if axis==2 and b<=gap[4]:
+        if not opened and axis==2 and b<=gap[4]:
             size = cfg['gap_mm']
         if axis==0 and any(t[:,0].min()<=a and b<=t[:,0].max()
                            for k,ts in groups.items() if k!='walls' for t in ts):
+            size = cfg['port_mm']
+        if axis==2 and any(np.ptp(t[:,0])==0 and t[:,2].min()<=a and b<=t[:,2].max()
+                           for t in groups['livingSupply']):
             size = cfg['port_mm']
         steps.extend(np.linspace(a,b,int(np.ceil((b-a)/size)),endpoint=False))
     planes.append(np.array(steps+[bounds[-1]]))
@@ -119,7 +129,18 @@ for i in range(3):
             assert (tags[neighbour<0]>0).all()
             area = np.broadcast_to((np.diff(planes[0])[:,None]*np.diff(planes[1]))[:,:,None],shape)
             for ix,key in enumerate(groups,1):
-                areas[key] = area[ext & (patch[:,:,1:]==ix)].sum()/1e6
+                areas[key] += area[ext & (patch[:,:,1:]==ix)].sum()/1e6
+        if i==0 and direction==-1 and '--side' in sys.argv:
+            # Mark -X faces using projected triangle tests in the YZ plane.
+            ix,iy,iz = np.nonzero(mask)
+            keep = np.zeros(len(ix),bool)
+            for tri in groups['livingSupply']:
+                inside = np.isclose(planes[0][ix],tri[0,0])
+                for a,b in zip(tri,np.roll(tri,-1,axis=0)):
+                    inside &= ((b[1]-a[1])*(z[iz]-a[2])-(b[2]-a[2])*(y[iy]-a[1])) <= 1e-6
+                keep |= inside
+            tags[keep] = list(groups).index('livingSupply')+1
+            areas['livingSupply'] = (np.diff(planes[1])[iy[keep]]*np.diff(planes[2])[iz[keep]]).sum()/1e6
         blocks.append(np.column_stack((tags.astype(np.int32),owner,neighbour,verts)))
 faces = np.concatenate(blocks)
 del blocks
@@ -131,14 +152,15 @@ points = np.column_stack([p[idx] for p,idx in zip(planes,np.unravel_index(np.fla
 sizes = np.bincount(faces[:,0])
 for name,target in json.loads((source/'targets.json').read_text()).items():
     assert abs(areas[name]-target['area_m2'])<1e-8, (name,areas[name])
-# Verify every cell crossing the sliding door plane belongs to its bottom gap.
+# Check the complete plane through the opening or undercut.
+height = gap[7] if opened else gap[4]
 cut = (np.abs(x-(gap[2]+gap[5])/2)).argmin()
 opening = fluid[cut] & ((y>=gap[3]) & (y<=gap[6]))[:,None]
-assert np.array_equal(opening,((y>=gap[3]) & (y<=gap[6]))[:,None] & (z<gap[4]))
-print(n,'cells',areas,'gap layers',sum(z<gap[4]),flush=True)
+assert np.array_equal(opening,((y>=gap[3]) & (y<=gap[6]))[:,None] & (z<height))
+print(n,'cells',areas,'opening layers',sum(z<height),flush=True)
 
 
-# Owner ordering increases in +X. Integrate phi on one plane inside the gap.
+# Owner ordering increases in +X. Integrate phi on one plane inside the opening.
 left = ids[cut][opening]
 right = ids[cut+1][opening]
 internal = faces[:sizes[0]]
