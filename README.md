@@ -2,6 +2,8 @@
 
 從空房間學習 OpenFOAM，再評估冷氣與全熱交換器同時運轉時，冷氣射流、回風路徑與各區溫度分布如何改變。
 
+**第一次使用請從 [住宅氣流 CFD 實作教學](docs/00-tutorial.md) 開始。** 可直接讀取既有結果，或從空房間練習建模、求解及判讀。
+
 ## 學習紀錄
 
 [01 空房間｜從第一次求解到讀懂風向](docs/01-empty-room.md) · [OpenFOAM 動手練習](docs/01-empty-room.md#openfoam-動手練習) · [圖解一階迎風格式](docs/01-empty-room.md#一階迎風格式)
