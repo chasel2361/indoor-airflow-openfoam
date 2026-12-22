@@ -1,51 +1,74 @@
 # 住宅冷氣與全熱交換氣流模擬
 
-從空房間學習 OpenFOAM，再評估冷氣與全熱交換器同時運轉時，冷氣射流、回風路徑與各區溫度分布如何改變。
+用 OpenFOAM 研究住宅裡的送風與回風。廚房拉門關上後，空氣怎麼回到餐廳？客廳改成平吹，沙發和餐桌哪裡會更有風？
 
-**第一次使用請從 [住宅氣流 CFD 實作教學](docs/00-tutorial.md) 開始。** 可直接讀取既有結果，或從空房間練習建模、求解及判讀。
+**[住宅氣流 CFD 實作教學](docs/00-tutorial.md)**　·　[快速開始](#快速開始)　·　[案例與實驗索引](#案例與實驗索引)　·　[判讀收斂報告](docs/00-tutorial.md#第五課-怎麼判斷結果能不能用)
 
-## 學習紀錄
+目前以客餐廚吊隱式冷氣為主，採穩態、等溫、不可壓縮流。可比較氣流路徑、座位風速與廚房壓差。全熱交換器、日照與熱負載尚未納入，現階段無法預測降溫時間。
 
-[01 空房間｜從第一次求解到讀懂風向](docs/01-empty-room.md) · [OpenFOAM 動手練習](docs/01-empty-room.md#openfoam-動手練習) · [圖解一階迎風格式](docs/01-empty-room.md#一階迎風格式)
-[續算與收斂分析](docs/01-empty-room.md#續算前的基準)
-[02 二階迎風｜射流強度與偏移](docs/02-linear-upwind.md)
+## 快速開始
 
-[03 住宅建模｜從交屋圖到封閉空氣表面](docs/03-residential-model.md) · [04 裝潢模型｜用設計簡報更新流體域](docs/04-interior.md) · [05 客餐廚吊隱機配置草案](docs/05-placement.md)
-[06 客餐廚風口初篩](docs/06-diffusers.md) · [07 客餐廚網格與風口比較](docs/07-mesh.md) · [08 穩態收斂檢查](docs/08-convergence.md)
-[09 住宅網格 MPI 短測](docs/09-mpi.md) · [10 MPI 自動收斂](docs/10-mpi-monitor.md) · [11 廚房風量與客廳側吹](docs/11-side.md) · [12 求解器實驗](docs/12-solver-trials.md) · [13 二階速度對流](docs/13-second-order.md)
+### 1. 跑一間空房
 
-每個案例一篇筆記，依序記錄問題、設定、重現步驟、觀察、限制與下一個實驗。截圖檔名包含課次、視圖和迭代數。
-
-## 第一個練習
-
-使用 4 × 3 × 2.8 m 的空房間。冷氣出風口為 0.8 × 0.1 m，水平送風速度 2 m/s，對應 0.16 m³/s（576 m³/h）。先假設風口整面均勻出風，採穩態、等溫、不可壓縮流。回風口與出風口同尺寸，位於對面牆。兩者中心高度 2.35 m。
-
-1. 先驗證網格品質、送回風量平衡、殘差及代表點速度是否穩定，再看穿過出風口中心的垂直切面與流線。
-2. 固定冷氣設定，加入全熱交換器的送排風口，比較開關全熱交換器時的射流走向和回流區。
-3. 加入送風溫度、重力、室內熱源與牆面熱條件，比較各區平均溫度與區內溫差。用加密網格確認主要結論。
-
-## 住宅建模與配置比較
-
-可從平面圖校正比例、描出室內空間，再依施工圖補上淨高、梁、天花板和風口。若缺少廠商配置，先自行建立基準方案，標記假設尺寸與風量，取得資料後再更新。
-
-取得平面圖、淨高、隔間、門窗開閉狀態和主要家具尺寸後建立全室模型。向廠商取得各風口的座標、有效出風面積、導流方向、分支風量和送風溫度。全熱交換器採用熱交換後進入室內的送風條件。
-
-在相同熱負載和設備工況下，每次只調整一項參數，例如某一風口方向。用相同切面與色階比較結果，並在有現場量測時核對風速與溫度。
-
-## 執行環境規劃
-
-預計用 Docker 固定 OpenFOAM 版本，將案例目錄掛載至容器，在 Windows 用 ParaView 讀取結果。先用單行程跑通小案例，再測試 4 個行程的耗時與記憶體使用量。
-
-## 第一次執行
-
-在 WSL 的專案根目錄執行，第一次會下載 Ubuntu 並安裝 OpenFOAM Foundation 13 到映像檔內。
+準備好 WSL 和 Docker Compose，在專案根目錄執行下列指令。首次建置會下載 Ubuntu 並安裝 OpenFOAM Foundation 13。這個練習只需要專案內的 [空房間案例](cases/01-empty-room)。
 
 ```bash
-LOCAL_UID=$(id -u) LOCAL_GID=$(id -g) docker compose -f docker/compose.yaml run --rm --build room
+LOCAL_UID=$(id -u) LOCAL_GID=$(id -g) \
+  docker compose -f docker/compose.yaml run --rm --build room
 ```
 
-案例位於 `cases/01-empty-room`。先讀 `system/blockMeshDict` 看房間與風口，再讀 `0/U` 看入口速度。X 軸沿送風方向，Y 軸沿房寬，Z 軸向上。
+[Allrun](cases/01-empty-room/Allrun) 會依序執行 `blockMesh`、`checkMesh` 和 `foamRun`。重新執行會寫入同一個案例目錄，若要保留舊結果，請先備份。
 
-`Allrun` 會跑 blockMesh、checkMesh 和 foamRun。確認 log.checkMesh 出現 Mesh OK。穩態 k–ε 案例每 100 次迭代存檔，500 是迭代上限，收斂仍需檢查 log.foamRun 的殘差、連續性誤差和流場穩定性。
+### 2. 確認網格與求解紀錄
 
-在 ParaView 開啟 room.foam，按 Apply，選最後一次存檔。新增 Slice，設定 Origin 為 (2, 1.5, 1.4)、Normal 為 (0, 1, 0)，按 Apply 後以 U 的 Magnitude 著色。比較第 400 和 500 次迭代的射流形狀，保持色階相同。
+```bash
+grep 'Mesh OK' cases/01-empty-room/log.checkMesh
+tail -n 12 cases/01-empty-room/log.foamRun
+```
+
+`Mesh OK` 代表網格通過檢查。空房案例每 100 步存檔，預設上限為 500 步。判斷收斂還要看殘差、送回風量平衡及代表點風速的變化。
+
+### 3. 在 ParaView 看風往哪裡吹
+
+開啟 `cases/01-empty-room/room.foam`，按 **Apply**，選取最後一次存檔。新增 **Slice**，將 Origin 設為 `(2, 1.5, 1.4)`、Normal 設為 `(0, 1, 0)`，以 **U → Magnitude** 著色。固定色階，比較第 400 和 500 步的射流位置。
+
+<details>
+<summary>展開空房尺寸、風量手算與第 100 步風速切面</summary>
+
+| 項目 | 空房設定 |
+|---|---|
+| 空間 | 4 × 3 × 2.8 m，X 沿送風方向，Y 沿房寬，Z 向上 |
+| 送風與回風 | 位於相對兩面牆，開口各 0.8 × 0.1 m，中心離地 2.35 m |
+| 入口條件 | 整面水平送風，均勻速度 2 m/s |
+| 風量 | 0.8 × 0.1 × 2 = 0.16 m³/s，即 576 m³/h |
+
+對照 [blockMeshDict](cases/01-empty-room/system/blockMeshDict) 的風口幾何與 [0/U](cases/01-empty-room/0/U) 的入口速度，沿高速區找出射流方向，再看周圍空氣如何回流。
+
+![空房第 100 步的風速切面與流向箭頭](docs/images/01-glyph-100.png)
+
+</details>
+
+## 案例與實驗索引
+
+| 主題 | 實作筆記 | 可以回答的問題 |
+|---|---|---|
+| 空房入門 | [01 空房間](docs/01-empty-room.md) · [02 二階迎風](docs/02-linear-upwind.md) | 怎麼讀流線？離散格式會改變射流形狀嗎？ |
+| 住宅建模 | [03 交屋模型](docs/03-residential-model.md) · [04 裝潢模型](docs/04-interior.md) | 怎麼從圖面建立空氣可流動的空間？ |
+| 風口與網格 | [05 吊隱機配置](docs/05-placement.md) · [06 風口初篩](docs/06-diffusers.md) · [07 網格校核](docs/07-mesh.md) | 怎麼比較風口面積、風速與門縫解析度？ |
+| 求解與監控 | [08 收斂條件](docs/08-convergence.md) · [09 MPI 短測](docs/09-mpi.md) · [10 自動監控](docs/10-mpi-monitor.md) | 怎麼分段續算、選擇行程數與檢查收斂？ |
+| 住宅配置比較 | [11 廚房風量與客廳側吹](docs/11-side.md) | 拉門、支路風量與送風角度有什麼影響？ |
+| 數值實驗 | [12 求解器參數](docs/12-solver-trials.md) · [13 二階速度對流](docs/13-second-order.md) | 鬆弛係數和對流格式如何影響結果？ |
+
+空房練習延伸閱讀　[OpenFOAM 動手練習](docs/01-empty-room.md#openfoam-動手練習) · [圖解一階迎風](docs/01-empty-room.md#一階迎風格式) · [續算與收斂分析](docs/01-empty-room.md#續算前的基準)
+
+## 住宅案例
+
+住宅原圖、模型與求解結果保留在本機 `private/`。已有資料可直接[查詢各案例進度與座位風速](docs/00-tutorial.md#第一課-先讀現有結果)。重建住宅案例時，用 `uv sync --locked` 安裝 Python 套件，再依[住宅建模教學](docs/00-tutorial.md#第三課-從住宅圖面建立空氣可以走的空間)準備資料。
+
+| 階段 | 核對重點 |
+|---|---|
+| 建立模型 | 依平面圖校正比例，核對淨高、樑、天花、門窗開閉與主要家具尺寸。 |
+| 設定風口 | 記錄座標、有效面積、導流方向、分支風量及送風溫度。暫估值取得廠商資料後再校正。 |
+| 比較配置 | 每次只改一項條件，固定切面與色階，並用加密網格及現場量測檢查主要結論。 |
+
+後續會固定冷氣設定，加入全熱交換器的送排風口，採用熱交換後的送風條件比較射流與回流區。再加入重力、送風溫度、室內熱源及牆面熱條件，評估各區平均溫度與溫差。
