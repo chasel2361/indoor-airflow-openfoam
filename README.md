@@ -10,7 +10,7 @@
 
 [03 住宅建模｜從交屋圖到封閉空氣表面](docs/03-residential-model.md) · [04 裝潢模型｜用設計簡報更新流體域](docs/04-interior.md) · [05 客餐廚吊隱機配置草案](docs/05-placement.md)
 [06 客餐廚風口初篩](docs/06-diffusers.md) · [07 客餐廚網格與風口比較](docs/07-mesh.md) · [08 穩態收斂檢查](docs/08-convergence.md)
-[09 住宅網格 MPI 短測](docs/09-mpi.md) · [10 MPI 自動收斂](docs/10-mpi-monitor.md) · [11 廚房風量與客廳側吹](docs/11-side.md) · [12 求解器實驗](docs/12-solver-trials.md)
+[09 住宅網格 MPI 短測](docs/09-mpi.md) · [10 MPI 自動收斂](docs/10-mpi-monitor.md) · [11 廚房風量與客廳側吹](docs/11-side.md) · [12 求解器實驗](docs/12-solver-trials.md) · [13 二階速度對流](docs/13-second-order.md)
 
 每個案例一篇筆記，依序記錄問題、設定、重現步驟、觀察、限制與下一個實驗。截圖檔名包含課次、視圖和迭代數。
 
